@@ -1,7 +1,7 @@
 
 {
-  "appId": "com.universal.secondapp",
-  "appName": "My Second App",
+  "appId": "com.universal.royalstore",
+  "appName": "Royal Store",
   "webDir": ".",
   "bundledWebRuntime": false
 }
