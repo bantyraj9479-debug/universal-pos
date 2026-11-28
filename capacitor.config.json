@@ -1,0 +1,7 @@
+
+{
+  "appId": "com.universal.secondapp",
+  "appName": "My Second App",
+  "webDir": ".",
+  "bundledWebRuntime": false
+}
