@@ -1,17 +1,18 @@
-
 {
   "name": "second-pos-app",
   "version": "1.0.0",
   "private": true,
-  "description": "Independent Android App",
+  "description": "Royal Store Android App",
   "scripts": {
-    "build": "echo Build completed"
+    "build": "esbuild printer-bridge.js --bundle --format=iife --outfile=www/printer-bridge.js"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
-    "@capacitor/core": "^7.4.3"
+    "@capacitor/core": "^7.4.3",
+    "@capgo/capacitor-printer": "7.0.14"
   },
   "devDependencies": {
-    "@capacitor/cli": "^7.4.3"
+    "@capacitor/cli": "^7.4.3",
+    "esbuild": "^0.25.0"
   }
 }
