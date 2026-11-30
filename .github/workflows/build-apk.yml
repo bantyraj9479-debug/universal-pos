@@ -1,4 +1,3 @@
-
 name: Build Royal Store APK
 
 on:
@@ -23,16 +22,19 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
       - name: Install dependencies
         run: npm install
 
-      - name: Build printer bridge
+      - name: Build printer plugin
         run: npm run build
 
-      - name: Add Android platform
+      - name: Add Android
         run: npx cap add android
 
-      - name: Sync app
+      - name: Sync Android
         run: npx cap sync android
 
       - name: Build APK
