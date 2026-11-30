@@ -4,7 +4,7 @@
   "private": true,
   "description": "Royal Store Android App",
   "scripts": {
-    "build": "esbuild printer-bridge.js --bundle --format=iife --outfile=www/printer-bridge.js"
+  "build": "esbuild printer-bridge.js --bundle --format=iife --outfile=printer.bundle.js"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
