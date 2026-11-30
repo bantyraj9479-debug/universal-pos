@@ -97,6 +97,21 @@ body{overflow-x:clip!important;background:linear-gradient(180deg,#f7f9fd 0%,#f1f
 }
 @media(prefers-reduced-motion:no-preference){.chip,.soft,.primary,.product-foot button{transition:all .16s ease}}
     
+
+/* Invoice preview and Android WebView print screen */
+.invoice-modal{position:fixed;inset:0;background:rgba(15,23,42,.58);display:none;align-items:center;justify-content:center;padding:12px;z-index:50}
+.invoice-modal.show{display:flex}
+.invoice-dialog{width:min(520px,100%);max-height:calc(100dvh - 24px);overflow:auto;background:#fff;border-radius:18px;padding:16px;box-shadow:0 22px 65px rgba(0,0,0,.25)}
+.invoice-actions{display:flex;gap:8px;position:sticky;bottom:-16px;background:#fff;padding:12px 0 0;margin-top:12px}
+.invoice-actions button{flex:1;min-width:0;min-height:42px;border-radius:10px;font-weight:750;padding:8px 5px;font-size:12px}
+.invoice-save{background:#32CD32;color:#153315}.invoice-download{background:#ffff00;color:#303000}.invoice-close{background:#f1f4ed;color:#344532;border:1px solid #e1e8da}
+.invoice-dialog .receipt{text-align:center;color:#111;font-family:Arial,sans-serif}
+.invoice-dialog .receipt table{width:100%;border-collapse:collapse;margin:14px 0}
+.invoice-dialog .receipt td,.invoice-dialog .receipt th{padding:7px 2px;border-bottom:1px dashed #999;text-align:left}
+.invoice-dialog .receipt td:last-child,.invoice-dialog .receipt th:last-child{text-align:right}
+.invoice-dialog .receipt .r-total{font-size:19px;font-weight:bold}
+@media print{.app,.modal,.toast,.invoice-modal{display:none!important}#receiptPrint{display:block!important;font-family:Arial,sans-serif;color:#111;padding:20px}}
+
 </style>
 </head>
 <body>
@@ -168,8 +183,20 @@ body{overflow-x:clip!important;background:linear-gradient(180deg,#f7f9fd 0%,#f1f
 <div class="modal" id="priceModal"><div class="dialog"><h2 id="priceModalTitle">Select selling price</h2><p class="muted" id="priceProductName"></p><div class="price-choices" id="priceChoices"></div><div class="price-custom"><input class="field" id="customPrice" type="number" min="0.01" step="0.01" placeholder="Other price (₹)"><button class="primary" id="useCustomPrice" type="button">Use</button></div><div class="dialog-actions"><button class="soft" id="cancelPrice" type="button">Cancel</button></div></div></div>
 <div class="modal" id="quantityModal"><div class="dialog"><h2>Enter quantity</h2><p class="muted" id="quantityProductName"></p><label class="muted" for="quantityInput">Quantity</label><input class="field" id="quantityInput" type="number" min="0.001" step="0.001" value="1" inputmode="decimal" style="width:100%;margin-top:8px;font-size:22px"><div class="dialog-actions"><button class="soft" id="cancelQuantity" type="button">Cancel</button><button class="primary" id="confirmQuantity" type="button">OK · Add to bill</button></div></div></div>
 <div class="modal" id="calculatorModal"><div class="dialog calculator-dialog"><div class="calc-head"><h2>Price Calculator</h2><button type="button" class="soft calc-close" id="calculatorClose">Close</button></div><input class="field calc-display" id="calcDisplay" value="0" readonly aria-label="Calculator display"><div class="calc-keys" id="calcKeys"><button type="button" class="calc-clear" data-calc="C">C</button><button type="button" data-calc="⌫">⌫</button><button type="button" data-calc="%">%</button><button type="button" class="calc-op" data-calc="÷">÷</button><button type="button" data-calc="7">7</button><button type="button" data-calc="8">8</button><button type="button" data-calc="9">9</button><button type="button" class="calc-op" data-calc="×">×</button><button type="button" data-calc="4">4</button><button type="button" data-calc="5">5</button><button type="button" data-calc="6">6</button><button type="button" class="calc-op" data-calc="−">−</button><button type="button" data-calc="1">1</button><button type="button" data-calc="2">2</button><button type="button" data-calc="3">3</button><button type="button" class="calc-op" data-calc="+">+</button><button type="button" data-calc="0">0</button><button type="button" data-calc=".">.</button><button type="button" data-calc="00">00</button><button type="button" class="calc-equal" data-calc="=">=</button></div></div></div>
-<div id="receiptPrint"></div><div class="toast" id="toast"></div>
-<script src="printer-bridge.js"></script>
+<div id="receiptPrint"></div>
+<div class="invoice-modal" id="invoiceModal" role="dialog" aria-modal="true" aria-label="Invoice preview">
+  <div class="invoice-dialog">
+    <div id="invoicePreview"></div>
+    <div class="invoice-actions">
+      <button type="button" class="invoice-close" id="closeInvoice">Close</button>
+      <button type="button" class="invoice-save" id="printInvoice">Print Receipt</button>
+      <button type="button" class="invoice-download" id="downloadInvoice">Download PDF</button>
+    </div>
+    <p class="notice">Print Receipt या Download PDF दबाने पर Android Print विकल्प खुलेगा। वहाँ “Save as PDF” चुनें।</p>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
 <script>
 'use strict';
 const KEY='universal_pos_v1';
@@ -218,18 +245,13 @@ $('productForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.ta
 function renderSales(){const recent=sales.slice(0,5);$('recentSales').innerHTML=recent.length?recent.map(s=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #d3d9e2"><span><b>${escapeHtml(s.invoice)}</b><br><small class="muted">${new Date(s.date).toLocaleString()} · ${escapeHtml(s.customer||'Walk-in')}</small></span><b>${money(s.total)}</b></div>`).join(''):'No sales yet.'}
 function renderAll(){renderStats();renderCategories();renderProducts();renderCart();renderSales()}
 function makeReceipt(s){return `<div class="receipt"><h2>UNIVERSAL POS</h2><p>Thank you for your purchase!</p><hr><p>Invoice: ${escapeHtml(s.invoice)}<br>Date: ${new Date(s.date).toLocaleString()}<br>Customer: ${escapeHtml(s.customer||'Walk-in')}</p><table><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>${s.items.map(i=>`<tr><td>${escapeHtml(i.name)}</td><td>${i.qty} ${escapeHtml(i.unit||'pcs')}</td><td>${money(i.price*i.qty)}</td></tr>`).join('')}</tbody></table><p>Subtotal: ${money(s.subtotal)}<br>Tax (${s.rate}%): ${money(s.tax)}</p><p class="r-total">TOTAL: ${money(s.total)}</p><hr><p>Have a nice day!</p></div>`}
-function checkout(){const t=totals();if(!Object.keys(cart).length)return toast('Cart is empty');if(!confirm('Complete sale of '+money(t.total)+'?'))return;const items=Object.values(cart).map(line=>{const p=products.find(x=>x.id===line.id);return{name:p.name,price:line.price,cost:p.cost===null||p.cost===undefined||p.cost===''?null:Number(p.cost),unit:p.unit||'pcs',qty:line.qty,profit:p.cost===null||p.cost===undefined||p.cost===''?null:(line.price-Number(p.cost))*line.qty}});const costComplete=items.every(i=>i.cost!==null);const costTotal=costComplete?items.reduce((a,i)=>a+i.cost*i.qty,0):0;const soldByProduct={};Object.values(cart).forEach(line=>soldByProduct[line.id]=(soldByProduct[line.id]||0)+line.qty);for(const [id,qty] of Object.entries(soldByProduct)){const p=products.find(x=>x.id===+id);p.stock=Math.round((p.stock-qty)*1000)/1000}const sale={invoice:'INV-'+Date.now().toString().slice(-8),date:new Date().toISOString(),customer:$('customer').value.trim(),items,costTotal,costComplete,grossProfit:costComplete?t.subtotal-costTotal:null,...t};sales.unshift(sale);cart={};$('customer').value='';persist();renderAll();$('receiptPrint').innerHTML=makeReceipt(sale);toast('Sale completed');setTimeout(()=>{
-  if(typeof window.printInvoiceNative==='function'){
-    window.printInvoiceNative(sale.invoice).catch(err=>{
-      console.error('Invoice print failed:',err);
-      toast('Print screen could not open');
-    });
-  }else{
-    toast('Printer bridge not loaded');
-    window.print();
-  }
-},300)}
+function checkout(){const t=totals();if(!Object.keys(cart).length)return toast('Cart is empty');if(!confirm('Complete sale of '+money(t.total)+'?'))return;const items=Object.values(cart).map(line=>{const p=products.find(x=>x.id===line.id);return{name:p.name,price:line.price,cost:p.cost===null||p.cost===undefined||p.cost===''?null:Number(p.cost),unit:p.unit||'pcs',qty:line.qty,profit:p.cost===null||p.cost===undefined||p.cost===''?null:(line.price-Number(p.cost))*line.qty}});const costComplete=items.every(i=>i.cost!==null);const costTotal=costComplete?items.reduce((a,i)=>a+i.cost*i.qty,0):0;const soldByProduct={};Object.values(cart).forEach(line=>soldByProduct[line.id]=(soldByProduct[line.id]||0)+line.qty);for(const [id,qty] of Object.entries(soldByProduct)){const p=products.find(x=>x.id===+id);p.stock=Math.round((p.stock-qty)*1000)/1000}const sale={invoice:'INV-'+Date.now().toString().slice(-8),date:new Date().toISOString(),customer:$('customer').value.trim(),items,costTotal,costComplete,grossProfit:costComplete?t.subtotal-costTotal:null,...t};sales.unshift(sale);cart={};$('customer').value='';persist();renderAll();const receipt=makeReceipt(sale);$('receiptPrint').innerHTML=receipt;$('invoicePreview').innerHTML=receipt;$('invoiceModal').classList.add('show');toast('Sale completed')}
 $('addProductBtn').onclick=openAdd;$('cancelPrice').onclick=closePricePicker;$('cancelQuantity').onclick=closeQuantityPicker;$('confirmQuantity').onclick=confirmQuantity;$('quantityModal').onclick=e=>{if(e.target===$('quantityModal'))closeQuantityPicker()};$('quantityInput').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();confirmQuantity()}};$('priceModal').onclick=e=>{if(e.target===$('priceModal'))closePricePicker()};$('useCustomPrice').onclick=()=>applyPickedPrice(Number($('customPrice').value));$('customPrice').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();applyPickedPrice(Number($('customPrice').value))}};$('cancelModal').onclick=closeModal;$('productModal').onclick=e=>{if(e.target===$('productModal'))closeModal()};$('search').oninput=renderProducts;$('sort').onchange=renderProducts;$('taxRate').oninput=renderCart;$('clearCart').onclick=()=>{cart={};renderCart();renderProducts()};$('checkoutBtn').onclick=checkout;
+$('closeInvoice').onclick=()=> $('invoiceModal').classList.remove('show');
+$('invoiceModal').onclick=e=>{if(e.target===$('invoiceModal'))$('invoiceModal').classList.remove('show')};
+function printCurrentInvoice(){const content=$('receiptPrint').innerHTML;if(!content){toast('Invoice not available');return;}window.print()}
+$('printInvoice').onclick=printCurrentInvoice;
+$('downloadInvoice').onclick=printCurrentInvoice;
 $('toggleCosts').onclick=()=>{costsVisible=!costsVisible;renderStats()};
 $('clearSales').onclick=()=>{if(confirm('Clear all sales history?')){sales=[];persist();renderAll();toast('Sales history cleared')}};
 $('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({products,sales},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='universal-pos-backup.json';a.click();URL.revokeObjectURL(a.href);toast('Backup downloaded')};
