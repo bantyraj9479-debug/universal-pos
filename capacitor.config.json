@@ -1,6 +1,6 @@
 
 {
-  "appId": "com.universal.royalstore",
+  "appId": "com.royalstore.billing",
   "appName": "Royal Store",
   "webDir": "www",
   "bundledWebRuntime": false
