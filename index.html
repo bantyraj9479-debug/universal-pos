@@ -217,13 +217,59 @@ $('productForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.ta
 function renderSales(){const recent=sales.slice(0,5);$('recentSales').innerHTML=recent.length?recent.map(s=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #d3d9e2"><span><b>${escapeHtml(s.invoice)}</b><br><small class="muted">${new Date(s.date).toLocaleString()} · ${escapeHtml(s.customer||'Walk-in')}</small></span><b>${money(s.total)}</b></div>`).join(''):'No sales yet.'}
 function renderAll(){renderStats();renderCategories();renderProducts();renderCart();renderSales()}
 function makeReceipt(s){return `<div class="receipt"><h2>UNIVERSAL POS</h2><p>Thank you for your purchase!</p><hr><p>Invoice: ${escapeHtml(s.invoice)}<br>Date: ${new Date(s.date).toLocaleString()}<br>Customer: ${escapeHtml(s.customer||'Walk-in')}</p><table><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>${s.items.map(i=>`<tr><td>${escapeHtml(i.name)}</td><td>${i.qty} ${escapeHtml(i.unit||'pcs')}</td><td>${money(i.price*i.qty)}</td></tr>`).join('')}</tbody></table><p>Subtotal: ${money(s.subtotal)}<br>Tax (${s.rate}%): ${money(s.tax)}</p><p class="r-total">TOTAL: ${money(s.total)}</p><hr><p>Have a nice day!</p></div>`}
-function checkout(){const t=totals();if(!Object.keys(cart).length)return toast('Cart is empty');if(!confirm('Complete sale of '+money(t.total)+'?'))return;const items=Object.values(cart).map(line=>{const p=products.find(x=>x.id===line.id);return{name:p.name,price:line.price,cost:p.cost===null||p.cost===undefined||p.cost===''?null:Number(p.cost),unit:p.unit||'pcs',qty:line.qty,profit:p.cost===null||p.cost===undefined||p.cost===''?null:(line.price-Number(p.cost))*line.qty}});const costComplete=items.every(i=>i.cost!==null);const costTotal=costComplete?items.reduce((a,i)=>a+i.cost*i.qty,0):0;const soldByProduct={};Object.values(cart).forEach(line=>soldByProduct[line.id]=(soldByProduct[line.id]||0)+line.qty);for(const [id,qty] of Object.entries(soldByProduct)){const p=products.find(x=>x.id===+id);p.stock=Math.round((p.stock-qty)*1000)/1000}const sale={invoice:'INV-'+Date.now().toString().slice(-8),date:new Date().toISOString(),customer:$('customer').value.trim(),items,costTotal,costComplete,grossProfit:costComplete?t.subtotal-costTotal:null,...t};sales.unshift(sale);cart={};$('customer').value='';persist();renderAll();$('receiptPrint').innerHTML=makeReceipt(sale);toast('Sale completed');setTimeout(()=>{
-  if(window.printInvoiceNative){
-    window.printInvoiceNative('Royal Store Invoice');
-  }else{
-    alert('Printer is not connected');
+function checkout(){
+  const t=totals();
+  if(!Object.keys(cart).length)return toast('Cart is empty');
+  if(!confirm('Complete sale of '+money(t.total)+'?'))return;
+
+  const items=Object.values(cart).map(line=>{
+    const p=products.find(x=>x.id===line.id);
+    return {
+      name:p.name,
+      price:line.price,
+      cost:p.cost===null||p.cost===undefined||p.cost===''?null:Number(p.cost),
+      unit:p.unit||'pcs',
+      qty:line.qty,
+      profit:p.cost===null||p.cost===undefined||p.cost===''?null:(line.price-Number(p.cost))*line.qty
+    };
+  });
+
+  const costComplete=items.every(i=>i.cost!==null);
+  const costTotal=costComplete?items.reduce((a,i)=>a+i.cost*i.qty,0):0;
+
+  const soldByProduct={};
+  Object.values(cart).forEach(line=>{
+    soldByProduct[line.id]=(soldByProduct[line.id]||0)+line.qty;
+  });
+
+  for(const [id,qty] of Object.entries(soldByProduct)){
+    const p=products.find(x=>x.id===+id);
+    p.stock=Math.round((p.stock-qty)*1000)/1000;
   }
-},500)}
+
+  const sale={
+    invoice:'INV-'+Date.now().toString().slice(-8),
+    date:new Date().toISOString(),
+    customer:$('customer').value.trim(),
+    items,
+    costTotal,
+    costComplete,
+    grossProfit:costComplete?t.subtotal-costTotal:null,
+    ...t
+  };
+
+  sales.unshift(sale);
+  cart={};
+  $('customer').value='';
+  persist();
+  renderAll();
+
+  const receipt=makeReceipt(sale);
+  $('receiptPrint').innerHTML=receipt;
+  $('invoicePreview').innerHTML=receipt;
+  $('invoiceModal').classList.add('show');
+  toast('Sale completed');
+}
 $('addProductBtn').onclick=openAdd;$('cancelPrice').onclick=closePricePicker;$('cancelQuantity').onclick=closeQuantityPicker;$('confirmQuantity').onclick=confirmQuantity;$('quantityModal').onclick=e=>{if(e.target===$('quantityModal'))closeQuantityPicker()};$('quantityInput').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();confirmQuantity()}};$('priceModal').onclick=e=>{if(e.target===$('priceModal'))closePricePicker()};$('useCustomPrice').onclick=()=>applyPickedPrice(Number($('customPrice').value));$('customPrice').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();applyPickedPrice(Number($('customPrice').value))}};$('cancelModal').onclick=closeModal;$('productModal').onclick=e=>{if(e.target===$('productModal'))closeModal()};$('search').oninput=renderProducts;$('sort').onchange=renderProducts;$('taxRate').oninput=renderCart;$('clearCart').onclick=()=>{cart={};renderCart();renderProducts()};$('checkoutBtn').onclick=checkout;
 $('toggleCosts').onclick=()=>{costsVisible=!costsVisible;renderStats()};
 $('clearSales').onclick=()=>{if(confirm('Clear all sales history?')){sales=[];persist();renderAll();toast('Sales history cleared')}};
