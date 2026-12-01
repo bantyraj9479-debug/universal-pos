@@ -271,6 +271,51 @@ function checkout(){
   toast('Sale completed');
 }
 $('addProductBtn').onclick=openAdd;$('cancelPrice').onclick=closePricePicker;$('cancelQuantity').onclick=closeQuantityPicker;$('confirmQuantity').onclick=confirmQuantity;$('quantityModal').onclick=e=>{if(e.target===$('quantityModal'))closeQuantityPicker()};$('quantityInput').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();confirmQuantity()}};$('priceModal').onclick=e=>{if(e.target===$('priceModal'))closePricePicker()};$('useCustomPrice').onclick=()=>applyPickedPrice(Number($('customPrice').value));$('customPrice').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();applyPickedPrice(Number($('customPrice').value))}};$('cancelModal').onclick=closeModal;$('productModal').onclick=e=>{if(e.target===$('productModal'))closeModal()};$('search').oninput=renderProducts;$('sort').onchange=renderProducts;$('taxRate').oninput=renderCart;$('clearCart').onclick=()=>{cart={};renderCart();renderProducts()};$('checkoutBtn').onclick=checkout;
+ function printCurrentInvoice(){
+  const content=$('receiptPrint').innerHTML;
+
+  if(!content){
+    toast('Invoice not available');
+    return;
+  }
+
+  if(!window.POSPrinter || !window.POSPrinter.printHtml){
+    toast('Printer plugin not ready. Please rebuild APK.');
+    return;
+  }
+
+  const styles=Array.from(document.querySelectorAll('style'))
+    .map(style=>style.textContent)
+    .join('\n');
+
+  const html=`<!DOCTYPE html>
+  <html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Royal Store Invoice</title>
+    <style>
+      ${styles}
+      body{background:#fff!important;color:#000!important;margin:0;padding:12px}
+      #receiptPrint{display:block!important;visibility:visible!important}
+    </style>
+  </head>
+  <body>
+    <div id="receiptPrint">${content}</div>
+  </body>
+  </html>`;
+
+  window.POSPrinter.printHtml({
+    name:'Royal Store Invoice',
+    html:html
+  }).catch(error=>{
+    console.error(error);
+    toast('Print open nahi ho paya');
+  });
+}
+
+$('closeInvoice').onclick=()=> $('invoiceModal').classList.remove('show');
+$('printInvoice').onclick=printCurrentInvoice;
+$('downloadInvoice').onclick=printCurrentInvoice; 
 $('toggleCosts').onclick=()=>{costsVisible=!costsVisible;renderStats()};
 $('clearSales').onclick=()=>{if(confirm('Clear all sales history?')){sales=[];persist();renderAll();toast('Sales history cleared')}};
 $('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({products,sales},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='universal-pos-backup.json';a.click();URL.revokeObjectURL(a.href);toast('Backup downloaded')};
